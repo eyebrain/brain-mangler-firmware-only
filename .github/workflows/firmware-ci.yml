@@ -1,0 +1,36 @@
+name: Firmware CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  protocol-and-layout-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify required firmware files
+        run: |
+          test -f shared/eb_protocol.h
+          test -f daisy/src/DaisyMain.cpp
+          test -f teensy/src/main.cpp
+
+      - name: Compile protocol header smoke test
+        run: |
+          cat > /tmp/protocol_smoke.c <<'EOF'
+          #include "shared/eb_protocol.h"
+          int main(void) {
+              struct HwState hw = {0};
+              struct MnglTelem telem = {0};
+              return (int)hw.msgType + (int)telem.msgType;
+          }
+          EOF
+          gcc -std=c11 -Wall -Wextra -I. /tmp/protocol_smoke.c -o /tmp/protocol_smoke
+
+      - name: Firmware source symbol sanity
+        run: |
+          grep -q "MSG_HW_STATE" teensy/src/main.cpp
+          grep -q "MSG_MNGL_TELEM" daisy/src/DaisyMain.cpp
+          grep -q "struct __attribute__((packed)) MnglTelem" shared/eb_protocol.h
